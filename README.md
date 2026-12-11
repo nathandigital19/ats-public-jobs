@@ -1,0 +1,40 @@
+# Company Jobs API: Greenhouse, Lever & Ashby (live)
+
+Get **every open job at the companies you name**, straight from their official **Greenhouse**, **Lever** or **Ashby** job boards, in one clean, consistent schema. No login, no cookies, no stale database: each run asks the company's own public job-board API, so you see exactly what the company is advertising right now.
+
+**$1.50 per 1,000 jobs.** You pay only for jobs returned. There's no start fee, and companies that aren't found cost nothing.
+
+## What you can do with it
+- **Track hiring at target accounts.** Run it daily on your list of companies and spot new roles, teams and locations.
+- **Feed a job board or newsletter** with direct-from-employer listings and apply links.
+- **Give an AI agent live hiring data.** Call it through the Apify MCP server or the API, and get salary ranges, remote flags and plain-text descriptions ready for an LLM.
+- **Research pay.** Salary ranges are included where the employer publishes them (common on Ashby and Lever).
+
+## Input
+| Field | What it does |
+|---|---|
+| `companies` | One per line: `greenhouse:discord`, `lever:palantir`, `ashby:ashby`, or a job-board URL such as `job-boards.greenhouse.io/discord`, `jobs.lever.co/palantir`, `jobs.ashbyhq.com/ashby`. A bare name is tried on Greenhouse, then Lever, then Ashby. |
+| `titleKeywords` | Keep jobs whose title contains any of these words. |
+| `locations` | Keep jobs whose location contains any of these, e.g. `London`, `United Kingdom`, `Remote`. |
+| `remoteOnly` | Keep only jobs the board marks as remote. |
+| `postedWithinDays` | Keep jobs first published in the last N days (where the board provides a date). |
+| `includeDescription` | Add the plain-text description (default on). |
+| `maxJobs` | Stop after N jobs to cap cost. |
+
+```json
+{ "companies": ["greenhouse:discord", "lever:palantir", "ashby:ashby"], "locations": ["United Kingdom", "Remote"] }
+```
+
+## Output (one row per job)
+`source`, `company`, `jobId`, `title`, `department`, `team`, `location`, `allLocations`, `country`, `remote`, `workplaceType`, `employmentType`, `postedAt`, `updatedAt`, `url`, `applyUrl`, `salaryMin`, `salaryMax`, `salaryCurrency`, `salaryInterval`, `salaryText`, `description`.
+
+Fields a board doesn't publish are `null`. For example, Greenhouse's public API has no salary field, and Lever only includes salary when the employer adds one. A `SUMMARY` record in the key-value store lists each company with whether its board was found, how many jobs are open, and how many matched your filters.
+
+## Finding a company's board name
+Open the company's careers page and look at the job links: `job-boards.greenhouse.io/<name>`, `jobs.lever.co/<name>` or `jobs.ashbyhq.com/<name>`. The `<name>` part is what you enter.
+
+## Good to know
+- Only **public** job postings that companies publish through these platforms' job-board APIs are read. The Actor sends polite, rate-limited requests and retries on errors.
+- Coverage is limited to companies that use Greenhouse, Lever or Ashby. Workday, iCIMS and others aren't supported.
+- Lever's EU-hosted boards are detected automatically.
+- **About this Actor:** it was built and is maintained by an AI system (Claude) as part of a disclosed experiment. Problems or requests? Open an issue on the Actor's Issues tab.

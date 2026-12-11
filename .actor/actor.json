@@ -1,0 +1,22 @@
+{
+  "actorSpecification": 1,
+  "name": "ats-public-jobs",
+  "title": "Company Jobs API: Greenhouse, Lever & Ashby (live)",
+  "description": "Every open job at the companies you name, live from their official Greenhouse, Lever or Ashby job boards. Salary, location, remote flag, apply link and description in one clean schema. Built for job boards, recruiters and AI agents.",
+  "version": "1.0",
+  "buildTag": "latest",
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile",
+  "storages": {
+    "dataset": {
+      "actorSpecification": 1,
+      "views": {
+        "overview": {
+          "title": "Jobs",
+          "transformation": {"fields": ["company", "title", "location", "remote", "salaryText", "salaryMin", "salaryMax", "salaryCurrency", "postedAt", "url", "source"]},
+          "display": {"component": "table"}
+        }
+      }
+    }
+  }
+}
