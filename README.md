@@ -51,6 +51,7 @@ Live runs on 11 Dec 2026:
 - `greenhouse:discord`, `lever:palantir` and `ashby:ashby` returned 409 jobs in about 14 seconds, with titles, URLs and dates on every row and salary on every Ashby row.
 - `workable:huggingface`, `bunq.recruitee.com`, `greenhouse:discord` and a non-existent Workable board returned 61 jobs in 7 seconds; the missing board was reported in `SUMMARY` and cost nothing.
 - `smartrecruiters:BoschGroup` (about 5,000 open postings), `jobs.smartrecruiters.com/smartrecruiters` and `recruitee:bunq`, filtered to UK, Netherlands and Poland, returned 133 jobs with full descriptions in 30 seconds.
+- Search mode over the full index (about 365,000 open jobs at 6,200 companies): `product manager` in Berlin/Germany returned 25 jobs with fresh descriptions in 8 seconds.
 
 ## Good to know
 - Only **public** job postings that companies publish through these platforms' job-board APIs are read. The Actor sends polite, rate-limited requests and retries on errors.
