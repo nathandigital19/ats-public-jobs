@@ -143,13 +143,18 @@ async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency:
         info["misses"] = 0
         info["openJobs"] = len(recs)
         for r in recs:
+            r.pop("description", None)
             r.pop("_detail", None)
             r["board"] = slug
             jobs.append(json.dumps({k: r[k] for k in KEEP if r.get(k) not in (None, "", [])},
                                    separators=(",", ":"), ensure_ascii=False))  # compact: omit empty fields
         recs.clear()
 
-    await asyncio.gather(*(one(k, v) for k, v in boards.items() if v.get("misses", 0) < 3))
+    import gc
+    items = [(k, v) for k, v in boards.items() if v.get("misses", 0) < 3]
+    for i in range(0, len(items), 500):  # batches keep peak memory flat on 1 GB
+        await asyncio.gather(*(one(k, v) for k, v in items[i:i + 500]))
+        gc.collect()
     return jobs
 
 
@@ -234,7 +239,7 @@ async def run_builder(Actor, inp: dict) -> None:
         limit = int(inp.get("builderMaxBoards") or 0)
         todo = dict(list(boards.items())[:limit]) if limit else boards
         deadline = time.monotonic() + max_minutes * 60  # crawl budget starts after discovery
-        jobs = await crawl(client, todo, int(inp.get("builderConcurrency") or 24), log, deadline)
+        jobs = await crawl(client, todo, int(inp.get("builderConcurrency") or 12), log, deadline)
 
     live = {k: v for k, v in boards.items() if v.get("openJobs")}
     per_platform: dict[str, int] = {}
