@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import gzip
+import io
 import json
 import re
 import time
@@ -125,6 +126,7 @@ async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency:
     plat_sem = {"workable": asyncio.Semaphore(2), "recruitee": asyncio.Semaphore(4)}
     jobs: list[str] = []  # one compact JSON line per job (dicts for 200k+ jobs would exhaust memory)
     crawled: set[str] = set()
+    seen: set[tuple] = set()  # (source, board, jobId): boards that page through results can repeat a job
     done = 0
 
     async def one(key: str, info: dict):
@@ -155,6 +157,10 @@ async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency:
             r.pop("description", None)
             r.pop("_detail", None)
             r["board"] = slug
+            uid = (platform, slug.lower(), r.get("jobId"))
+            if uid in seen:
+                continue
+            seen.add(uid)
             jobs.append(json.dumps({k: r[k] for k in KEEP if r.get(k) not in (None, "", [])},
                                    separators=(",", ":"), ensure_ascii=False))  # compact: omit empty fields
         recs.clear()
@@ -165,7 +171,7 @@ async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency:
     for i in range(0, len(items), 500):  # batches keep peak memory flat on 1 GB
         await asyncio.gather(*(one(k, v) for k, v in items[i:i + 500]))
         gc.collect()
-    return jobs, crawled
+    return jobs, crawled, seen
 
 
 def pack(obj) -> bytes:
@@ -177,26 +183,32 @@ def pack_lines(lines: list[str]) -> bytes:
 
 
 def iter_jobs(data):
-    """Yield job dicts from an INDEX record: gzipped JSON lines (current) or a JSON array (older format)."""
+    """Yield job dicts from an INDEX record: gzipped JSON lines (current) or a JSON array (older format).
+    Streams line by line, so a 400k-job index never sits in memory as one string."""
     if data is None:
         return
     if isinstance(data, list):
         yield from data
         return
-    raw = data
-    if isinstance(raw, (bytes, bytearray)):
-        try:
-            raw = gzip.decompress(raw)
-        except OSError:
-            pass
-        raw = raw.decode("utf-8")
-    raw = raw.lstrip()
-    if raw.startswith("["):
-        yield from json.loads(raw)
+    if isinstance(data, str):
+        data = data.encode("utf-8")
+    stream = io.BytesIO(data)
+    if data[:2] == b"\x1f\x8b":
+        stream = gzip.GzipFile(fileobj=stream)
+    first = stream.read(1)
+    while first in (b" ", b"\n", b"\r", b"\t"):
+        first = stream.read(1)
+    if first == b"[":
+        yield from json.loads(first + stream.read())
         return
-    for line in raw.split("\n"):
-        if line:
+    pending = first
+    for line in stream:
+        line = pending + line
+        pending = b""
+        if line.strip():
             yield json.loads(line)
+    if pending.strip():
+        yield json.loads(pending)
 
 
 def unpack(data) -> object:
@@ -250,14 +262,16 @@ async def run_builder(Actor, inp: dict) -> None:
         limit = int(inp.get("builderMaxBoards") or 0)
         todo = dict(list(boards.items())[:limit]) if limit else boards
         deadline = time.monotonic() + max_minutes * 60  # crawl budget starts after discovery
-        jobs, crawled = await crawl(client, todo, min(int(inp.get("builderConcurrency") or 12), 16), log, deadline)
+        jobs, crawled, seen = await crawl(client, todo, min(int(inp.get("builderConcurrency") or 12), 16), log, deadline)
 
     # Carry over jobs from boards this run didn't reach (time budget), so the index stays complete.
     kept = 0
     for old in iter_jobs(await store.get_value("INDEX")):
         key = board_key(old.get("source", ""), str(old.get("board", "")))
         info = boards.get(key)
-        if key not in crawled and info and info.get("misses", 0) < 7:
+        uid = (old.get("source"), str(old.get("board", "")).lower(), old.get("jobId"))
+        if key not in crawled and info and info.get("misses", 0) < 7 and uid not in seen:
+            seen.add(uid)
             jobs.append(json.dumps(old, separators=(",", ":"), ensure_ascii=False))
             kept += 1
     log(f"Refreshed {len(crawled)} boards this run; carried over {kept} jobs from boards not reached")
