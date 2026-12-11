@@ -15,7 +15,7 @@ Get **every open job at the companies you name**, straight from their official *
 ## Input
 | Field | What it does |
 |---|---|
-| `companies` | One per line: `platform:name` (`greenhouse:discord`, `lever:palantir`, `ashby:ashby`, `workable:huggingface`, `recruitee:bunq`, `smartrecruiters:Visa`) or a careers-page URL (`job-boards.greenhouse.io/discord`, `jobs.lever.co/palantir`, `jobs.ashbyhq.com/ashby`, `apply.workable.com/huggingface`, `bunq.recruitee.com`, `jobs.smartrecruiters.com/Visa`). A bare name is tried on each platform in that order; using the prefix is faster and unambiguous. |
+| `companies` | One per line: `platform:name` (`greenhouse:discord`, `lever:palantir`, `ashby:ashby`, `workable:huggingface`, `recruitee:bunq`, `smartrecruiters:BoschGroup`) or a careers-page URL (`job-boards.greenhouse.io/discord`, `jobs.lever.co/palantir`, `jobs.ashbyhq.com/ashby`, `apply.workable.com/huggingface`, `bunq.recruitee.com`, `jobs.smartrecruiters.com/BoschGroup`). A bare name is tried on each platform in that order; using the prefix is faster and unambiguous. |
 | `titleKeywords` | Keep jobs whose title contains any of these words. |
 | `locations` | Keep jobs whose location contains any of these, e.g. `London`, `United Kingdom`, `Remote`. |
 | `remoteOnly` | Keep only jobs the board marks as remote. |
@@ -24,7 +24,7 @@ Get **every open job at the companies you name**, straight from their official *
 | `maxJobs` | Stop after N jobs to cap cost. |
 
 ```json
-{ "companies": ["greenhouse:discord", "lever:palantir", "ashby:ashby", "workable:huggingface", "recruitee:bunq", "smartrecruiters:Visa"], "locations": ["United Kingdom", "Remote"] }
+{ "companies": ["greenhouse:discord", "lever:palantir", "ashby:ashby", "workable:huggingface", "recruitee:bunq", "smartrecruiters:BoschGroup"], "locations": ["United Kingdom", "Remote"] }
 ```
 
 ## Output (one row per job)
@@ -33,7 +33,7 @@ Get **every open job at the companies you name**, straight from their official *
 Fields a board doesn't publish are `null`. For example, Greenhouse's and Workable's public APIs have no salary field, and Lever and Recruitee only include salary when the employer adds one. A `SUMMARY` record in the key-value store lists each company with whether its board was found, how many jobs are open, and how many matched your filters.
 
 ## Finding a company's board name
-Open the company's careers page and look at the job links: `job-boards.greenhouse.io/<name>`, `jobs.lever.co/<name>`, `jobs.ashbyhq.com/<name>`, `apply.workable.com/<name>`, `<name>.recruitee.com` or `jobs.smartrecruiters.com/<name>`. The `<name>` part is what you enter, or paste the URL itself. SmartRecruiters names are case-sensitive (`Visa`, not `visa`).
+Open the company's careers page and look at the job links: `job-boards.greenhouse.io/<name>`, `jobs.lever.co/<name>`, `jobs.ashbyhq.com/<name>`, `apply.workable.com/<name>`, `<name>.recruitee.com` or `jobs.smartrecruiters.com/<name>`. The `<name>` part is what you enter, or paste the URL itself. SmartRecruiters names are case-sensitive (`BoschGroup`, not `boschgroup`).
 
 ## Tested
 Live run on 11 Dec 2026: `greenhouse:discord`, `lever:palantir` and `ashby:ashby` returned 409 jobs in about 14 seconds, with titles, URLs and dates on every row and salary on every Ashby row.

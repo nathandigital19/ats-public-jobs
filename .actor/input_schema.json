@@ -6,7 +6,7 @@
     "companies": {
       "title": "Companies",
       "type": "array",
-      "description": "One per line. Use platform:name, e.g. greenhouse:discord, lever:palantir, ashby:ashby, workable:huggingface, recruitee:bunq, smartrecruiters:Visa, or paste a careers-page URL (job-boards.greenhouse.io/discord, jobs.lever.co/palantir, jobs.ashbyhq.com/ashby, apply.workable.com/huggingface, bunq.recruitee.com, jobs.smartrecruiters.com/Visa). A bare name is tried on each platform in turn.",
+      "description": "One per line. Use platform:name, e.g. greenhouse:discord, lever:palantir, ashby:ashby, workable:huggingface, recruitee:bunq, smartrecruiters:BoschGroup, or paste a careers-page URL (job-boards.greenhouse.io/discord, jobs.lever.co/palantir, jobs.ashbyhq.com/ashby, apply.workable.com/huggingface, bunq.recruitee.com, jobs.smartrecruiters.com/BoschGroup). A bare name is tried on each platform in turn.",
       "editor": "stringList",
       "prefill": [
         "greenhouse:discord",

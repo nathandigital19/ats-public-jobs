@@ -72,7 +72,7 @@ async def fetch_recruitee(client, slug: str, with_desc: bool):
     return [from_recruitee(j, slug) for j in data.get("offers") or [] if j.get("status", "published") == "published"]
 
 
-SR_PAGE, SR_MAX_PAGES = 100, 50
+SR_PAGE, SR_MAX_PAGES = 100, 100  # up to 10,000 postings per company
 
 
 async def fetch_smartrecruiters(client, company: str, with_desc: bool):
