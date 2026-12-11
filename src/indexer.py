@@ -134,6 +134,8 @@ async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency:
         psem = plat_sem.get(platform) or contextlib.nullcontext()
         async with psem:  # take the per-platform slot first so waiting boards don't hold global slots
             async with sem:
+                if time.monotonic() > deadline:  # budget ran out while queued
+                    return
                 try:
                     recs = await FETCHERS[platform](client, slug, False)
                 except Exception:  # noqa: BLE001 - one bad board must not stop the crawl
