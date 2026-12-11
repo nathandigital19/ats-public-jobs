@@ -65,26 +65,34 @@ async def _cc_get(client: httpx.AsyncClient, url: str, params: dict, log) -> str
 
 
 async def discover(client: httpx.AsyncClient, collections: list[str], log, max_pages: int = 200,
-                   deadline: float | None = None, on_progress=None) -> dict[str, str]:
-    """Returns {board_key: original_slug} found in the Common Crawl URL index."""
+                   deadline: float | None = None, on_progress=None, done: set | None = None) -> dict[str, str]:
+    """Returns {board_key: original_slug} found in the Common Crawl URL index.
+    `done` holds "collection|pattern" keys already fully scanned in earlier runs; they are skipped and new
+    completions are added to it, so discovery resumes across runs."""
     found: dict[str, str] = {}
+    done = done if done is not None else set()
     for coll in collections:
         api = f"{CC_INDEX}/{coll}-index"
         for platform, pattern, rx in PATTERNS:
+            if f"{coll}|{pattern}" in done:
+                continue
             if deadline and time.monotonic() > deadline:
                 log("Discovery time budget used up; continuing with boards found so far.")
                 return found
             meta = await _cc_get(client, api, {"url": pattern, "showNumPages": "true"}, log)
             try:
                 pages = min(int(json.loads(meta)["pages"]), max_pages) if meta else 0
+                complete = meta is not None
             except (ValueError, KeyError, TypeError):
-                pages = 0
+                pages, complete = 0, False  # e.g. a 504 page from the index: retry this pattern next run
             before = len(found)
             for page in range(pages):
                 if deadline and time.monotonic() > deadline:
+                    complete = False
                     break
                 text = await _cc_get(client, api, {"url": pattern, "output": "json", "fl": "url", "page": page}, log)
                 if text is None:
+                    complete = False
                     break  # index unhealthy for this pattern; move on rather than burn the budget
                 if not text:
                     continue
@@ -102,6 +110,8 @@ async def discover(client: httpx.AsyncClient, collections: list[str], log, max_p
                     found.setdefault(board_key(platform, slug), slug)
                 await asyncio.sleep(1)  # be polite to the public index
             log(f"{coll} {pattern}: {pages} pages, +{len(found) - before} boards")
+            if complete:
+                done.add(f"{coll}|{pattern}")
             if on_progress:
                 await on_progress(found)
     return found
@@ -181,9 +191,11 @@ async def run_builder(Actor, inp: dict) -> None:
                 await store.set_value("BOARDS", pack(boards), content_type="application/gzip")
                 return new
 
+            done = set(await store.get_value("DISCOVERY_DONE") or [])
             disc_deadline = time.monotonic() + float(inp.get("builderDiscoverMinutes") or 20) * 60
             found = await discover(client, colls, log, int(inp.get("builderMaxPages") or 200),
-                                   disc_deadline, merge)
+                                   disc_deadline, merge, done)
+            await store.set_value("DISCOVERY_DONE", sorted(done))
             new = await merge(found)
             log(f"Discovery: {len(found)} boards seen, {new} new, {len(boards)} total")
 

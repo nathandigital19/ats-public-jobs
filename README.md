@@ -14,6 +14,15 @@ Get **every open job at the companies you name**, straight from their official *
 - **Give an AI agent live hiring data.** Call it through the Apify MCP server or the API, and get salary ranges, remote flags and plain-text descriptions ready for an LLM.
 - **Research pay.** Salary ranges are included where the employer publishes them (common on Ashby, Lever and Recruitee).
 
+## Search every company at once (new)
+Leave **Companies** empty and give **title keywords** and/or **locations**: the Actor searches our daily index of every public job board we know on these six platforms (thousands of companies, discovered from the Common Crawl web index) and returns the newest matches first. With **Include description** on, each matched job's full description is fetched live from the company's board, and jobs that have closed since the last refresh are dropped, so you aren't charged for them.
+
+```json
+{ "titleKeywords": ["data engineer", "analytics engineer"], "locations": ["London", "Remote"], "maxJobs": 200 }
+```
+
+In search mode, leaving **Max jobs** at 0 returns the 1,000 newest matches. The `SUMMARY` record shows when the index was last refreshed and how many companies it covers. Use **Platforms** to limit the search to, for example, Greenhouse and Ashby.
+
 ## Input
 | Field | What it does |
 |---|---|
