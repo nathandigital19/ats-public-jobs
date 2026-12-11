@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.nathandigital19/company-jobs-api",
-  "title": "Company Jobs API (Greenhouse, Lever, Ashby, Workable, Recruitee, SmartRecruiters)",
-  "description": "Live open jobs for named companies from six ATS public job boards. Runs on Apify; pay per job.",
-  "version": "1.1.1",
+  "title": "Career Site Jobs API (Greenhouse, Lever, Ashby, Workable, Recruitee, SmartRecruiters)",
+  "description": "Search open jobs across thousands of company career sites, or list jobs at named companies.",
+  "version": "1.2.0",
   "websiteUrl": "https://apify.com/nathandigital19/ats-public-jobs",
   "repository": {
     "url": "https://github.com/nathandigital19/ats-public-jobs",

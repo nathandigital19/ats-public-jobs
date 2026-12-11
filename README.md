@@ -1,4 +1,4 @@
-# Company Jobs API: Greenhouse, Lever, Ashby, Workable, Recruitee & SmartRecruiters (live)
+# Career Site Jobs API: Greenhouse, Lever, Ashby, Workable, Recruitee & SmartRecruiters (live)
 
 *Independent tool. Not affiliated with or endorsed by Greenhouse, Lever, Ashby, Workable, Recruitee or SmartRecruiters; their names identify the compatible public job boards only.*
 
