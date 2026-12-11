@@ -11,7 +11,7 @@ from .indexer import unpack
 from .normalize import matches
 
 # Public, read-only key-value store written daily by the private index-builder Actor.
-INDEX_STORE_ID = os.environ.get("ATS_INDEX_STORE_ID", "")
+INDEX_STORE_ID = os.environ.get("ATS_INDEX_STORE_ID", "AjnkztrtI3VDf5d0D")  # nathandigital19/ats-jobs-index
 INDEX_URL = "https://api.apify.com/v2/key-value-stores/{store}/records/{key}"
 SEARCH_DEFAULT_CAP = 1000
 DESC_MAX_BOARDS = 150
