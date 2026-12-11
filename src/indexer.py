@@ -183,6 +183,7 @@ async def run_builder(Actor, inp: dict) -> None:
                 r = await client.get(f"{CC_INDEX}/collinfo.json", timeout=60)
                 colls = [c["id"] for c in r.json()[: int(inp.get("builderCollectionCount") or 2)]]
             done = set(await store.get_value("DISCOVERY_DONE") or [])
+            done |= {f"{c}|{p}" for c in colls for p in inp.get("builderSkipPatterns") or []}
 
             async def merge(found: dict[str, str]) -> int:
                 await store.set_value("DISCOVERY_DONE", sorted(done))
