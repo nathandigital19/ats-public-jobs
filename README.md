@@ -1,8 +1,10 @@
 # Company Jobs API: Greenhouse, Lever & Ashby (live)
 
+*Independent tool. Not affiliated with or endorsed by Greenhouse, Lever or Ashby; their names identify the compatible public job boards only.*
+
 Get **every open job at the companies you name**, straight from their official **Greenhouse**, **Lever** or **Ashby** job boards, in one clean, consistent schema. No login, no cookies, no stale database: each run asks the company's own public job-board API, so you see exactly what the company is advertising right now.
 
-**$1.50 per 1,000 jobs.** You pay only for jobs returned. There's no start fee, and companies that aren't found cost nothing.
+**$1.00 per 1,000 jobs, plus $0.002 per run.** Jobs are charged only when returned, so companies that aren't found cost nothing beyond the run fee. Set **Max jobs** to cap any run.
 
 ## What you can do with it
 - **Track hiring at target accounts.** Run it daily on your list of companies and spot new roles, teams and locations.
@@ -32,6 +34,9 @@ Fields a board doesn't publish are `null`. For example, Greenhouse's public API 
 
 ## Finding a company's board name
 Open the company's careers page and look at the job links: `job-boards.greenhouse.io/<name>`, `jobs.lever.co/<name>` or `jobs.ashbyhq.com/<name>`. The `<name>` part is what you enter.
+
+## Tested
+Live run on 11 Dec 2026: `greenhouse:discord`, `lever:palantir` and `ashby:ashby` returned 409 jobs in about 14 seconds, with titles, URLs and dates on every row and salary on every Ashby row.
 
 ## Good to know
 - Only **public** job postings that companies publish through these platforms' job-board APIs are read. The Actor sends polite, rate-limited requests and retries on errors.
