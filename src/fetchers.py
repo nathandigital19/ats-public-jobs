@@ -20,7 +20,11 @@ async def _get(client: httpx.AsyncClient, url: str, params: dict | None = None):
             await asyncio.sleep(2 ** attempt)
             continue
         if resp.status_code in (429, 500, 502, 503, 504):
-            await asyncio.sleep(2 ** attempt)
+            wait = 2 ** attempt
+            ra = resp.headers.get("retry-after")
+            if resp.status_code == 429 and ra and ra.isdigit():
+                wait = min(int(ra), 30)  # respect the server's rate limit
+            await asyncio.sleep(wait)
             continue
         if resp.status_code != 200:
             return resp.status_code, None

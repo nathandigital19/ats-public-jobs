@@ -120,6 +120,8 @@ async def discover(client: httpx.AsyncClient, collections: list[str], log, max_p
 async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency: int, log, deadline: float):
     """Fetch every board. Updates board status in place; returns list of compact job records."""
     sem = asyncio.Semaphore(concurrency)
+    # Gentler per-platform limits: Workable's public widget API rate-limits bursts.
+    plat_sem = {"workable": asyncio.Semaphore(2), "recruitee": asyncio.Semaphore(4)}
     jobs: list[str] = []  # one compact JSON line per job (dicts for 200k+ jobs would exhaust memory)
     done = 0
 
@@ -128,9 +130,14 @@ async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency:
         if time.monotonic() > deadline:
             return
         platform, slug = info["platform"], info["slug"]
+        psem = plat_sem.get(platform)
         async with sem:
             try:
-                recs = await FETCHERS[platform](client, slug, False)
+                if psem:
+                    async with psem:
+                        recs = await FETCHERS[platform](client, slug, False)
+                else:
+                    recs = await FETCHERS[platform](client, slug, False)
             except Exception:  # noqa: BLE001 - one bad board must not stop the crawl
                 recs = None
         done += 1
@@ -151,7 +158,7 @@ async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency:
         recs.clear()
 
     import gc
-    items = [(k, v) for k, v in boards.items() if v.get("misses", 0) < 3]
+    items = [(k, v) for k, v in boards.items() if v.get("misses", 0) < 7]  # a week of misses before dropping
     for i in range(0, len(items), 500):  # batches keep peak memory flat on 1 GB
         await asyncio.gather(*(one(k, v) for k, v in items[i:i + 500]))
         gc.collect()
