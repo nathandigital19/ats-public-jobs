@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import gzip
 import json
 import re
@@ -130,16 +131,13 @@ async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency:
         if time.monotonic() > deadline:
             return
         platform, slug = info["platform"], info["slug"]
-        psem = plat_sem.get(platform)
-        async with sem:
-            try:
-                if psem:
-                    async with psem:
-                        recs = await FETCHERS[platform](client, slug, False)
-                else:
+        psem = plat_sem.get(platform) or contextlib.nullcontext()
+        async with psem:  # take the per-platform slot first so waiting boards don't hold global slots
+            async with sem:
+                try:
                     recs = await FETCHERS[platform](client, slug, False)
-            except Exception:  # noqa: BLE001 - one bad board must not stop the crawl
-                recs = None
+                except Exception:  # noqa: BLE001 - one bad board must not stop the crawl
+                    recs = None
         done += 1
         if done % 500 == 0:
             log(f"crawled {done}/{len(boards)} boards, {len(jobs)} jobs so far")
