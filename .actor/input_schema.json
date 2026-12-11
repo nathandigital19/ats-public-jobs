@@ -6,9 +6,13 @@
     "companies": {
       "title": "Companies",
       "type": "array",
-      "description": "One per line. Use platform:board, e.g. greenhouse:discord, lever:palantir, ashby:ashby, or paste a job-board URL (job-boards.greenhouse.io/discord, jobs.lever.co/palantir, jobs.ashbyhq.com/ashby). A bare name is tried on Greenhouse, then Lever, then Ashby.",
+      "description": "One per line. Use platform:name, e.g. greenhouse:discord, lever:palantir, ashby:ashby, workable:huggingface, recruitee:bunq, smartrecruiters:Visa, or paste a careers-page URL (job-boards.greenhouse.io/discord, jobs.lever.co/palantir, jobs.ashbyhq.com/ashby, apply.workable.com/huggingface, bunq.recruitee.com, jobs.smartrecruiters.com/Visa). A bare name is tried on each platform in turn.",
       "editor": "stringList",
-      "prefill": ["greenhouse:discord", "lever:palantir", "ashby:ashby"]
+      "prefill": [
+        "greenhouse:discord",
+        "lever:palantir",
+        "ashby:ashby"
+      ]
     },
     "titleKeywords": {
       "title": "Title keywords (any)",
@@ -22,10 +26,33 @@
       "description": "Keep jobs whose location text contains any of these, e.g. London, United Kingdom, Remote.",
       "editor": "stringList"
     },
-    "remoteOnly": {"title": "Remote only", "type": "boolean", "description": "Keep only jobs the board marks as remote.", "default": false},
-    "postedWithinDays": {"title": "Posted within (days)", "type": "integer", "description": "Keep jobs first published in the last N days (where the board provides a date). Empty = any age.", "minimum": 1},
-    "includeDescription": {"title": "Include description", "type": "boolean", "description": "Add the plain-text job description to each result.", "default": true},
-    "maxJobs": {"title": "Max jobs", "type": "integer", "description": "Stop after this many jobs (each job is one charged result). 0 = no limit.", "default": 0, "minimum": 0}
+    "remoteOnly": {
+      "title": "Remote only",
+      "type": "boolean",
+      "description": "Keep only jobs the board marks as remote.",
+      "default": false
+    },
+    "postedWithinDays": {
+      "title": "Posted within (days)",
+      "type": "integer",
+      "description": "Keep jobs first published in the last N days (where the board provides a date). Empty = any age.",
+      "minimum": 1
+    },
+    "includeDescription": {
+      "title": "Include description",
+      "type": "boolean",
+      "description": "Add the plain-text job description to each result.",
+      "default": true
+    },
+    "maxJobs": {
+      "title": "Max jobs",
+      "type": "integer",
+      "description": "Stop after this many jobs (each job is one charged result). 0 = no limit.",
+      "default": 0,
+      "minimum": 0
+    }
   },
-  "required": ["companies"]
+  "required": [
+    "companies"
+  ]
 }

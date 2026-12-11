@@ -1,8 +1,8 @@
-# Company Jobs API: Greenhouse, Lever & Ashby (live)
+# Company Jobs API: Greenhouse, Lever, Ashby, Workable, Recruitee & SmartRecruiters (live)
 
-*Independent tool. Not affiliated with or endorsed by Greenhouse, Lever or Ashby; their names identify the compatible public job boards only.*
+*Independent tool. Not affiliated with or endorsed by Greenhouse, Lever, Ashby, Workable, Recruitee or SmartRecruiters; their names identify the compatible public job boards only.*
 
-Get **every open job at the companies you name**, straight from their official **Greenhouse**, **Lever** or **Ashby** job boards, in one clean, consistent schema. No login, no cookies, no stale database: each run asks the company's own public job-board API, so you see exactly what the company is advertising right now.
+Get **every open job at the companies you name**, straight from their official **Greenhouse**, **Lever**, **Ashby**, **Workable**, **Recruitee** or **SmartRecruiters** job boards, in one clean, consistent schema. Mix platforms freely in one run. No login, no cookies, no stale database: each run asks the company's own public job-board API, so you see exactly what the company is advertising right now.
 
 **$1.00 per 1,000 jobs, plus $0.002 per run.** Jobs are charged only when returned, so companies that aren't found cost nothing beyond the run fee. Set **Max jobs** to cap any run.
 
@@ -10,12 +10,12 @@ Get **every open job at the companies you name**, straight from their official *
 - **Track hiring at target accounts.** Run it daily on your list of companies and spot new roles, teams and locations.
 - **Feed a job board or newsletter** with direct-from-employer listings and apply links.
 - **Give an AI agent live hiring data.** Call it through the Apify MCP server or the API, and get salary ranges, remote flags and plain-text descriptions ready for an LLM.
-- **Research pay.** Salary ranges are included where the employer publishes them (common on Ashby and Lever).
+- **Research pay.** Salary ranges are included where the employer publishes them (common on Ashby, Lever and Recruitee).
 
 ## Input
 | Field | What it does |
 |---|---|
-| `companies` | One per line: `greenhouse:discord`, `lever:palantir`, `ashby:ashby`, or a job-board URL such as `job-boards.greenhouse.io/discord`, `jobs.lever.co/palantir`, `jobs.ashbyhq.com/ashby`. A bare name is tried on Greenhouse, then Lever, then Ashby. |
+| `companies` | One per line: `platform:name` (`greenhouse:discord`, `lever:palantir`, `ashby:ashby`, `workable:huggingface`, `recruitee:bunq`, `smartrecruiters:Visa`) or a careers-page URL (`job-boards.greenhouse.io/discord`, `jobs.lever.co/palantir`, `jobs.ashbyhq.com/ashby`, `apply.workable.com/huggingface`, `bunq.recruitee.com`, `jobs.smartrecruiters.com/Visa`). A bare name is tried on each platform in that order; using the prefix is faster and unambiguous. |
 | `titleKeywords` | Keep jobs whose title contains any of these words. |
 | `locations` | Keep jobs whose location contains any of these, e.g. `London`, `United Kingdom`, `Remote`. |
 | `remoteOnly` | Keep only jobs the board marks as remote. |
@@ -24,22 +24,24 @@ Get **every open job at the companies you name**, straight from their official *
 | `maxJobs` | Stop after N jobs to cap cost. |
 
 ```json
-{ "companies": ["greenhouse:discord", "lever:palantir", "ashby:ashby"], "locations": ["United Kingdom", "Remote"] }
+{ "companies": ["greenhouse:discord", "lever:palantir", "ashby:ashby", "workable:huggingface", "recruitee:bunq", "smartrecruiters:Visa"], "locations": ["United Kingdom", "Remote"] }
 ```
 
 ## Output (one row per job)
 `source`, `company`, `jobId`, `title`, `department`, `team`, `location`, `allLocations`, `country`, `remote`, `workplaceType`, `employmentType`, `postedAt`, `updatedAt`, `url`, `applyUrl`, `salaryMin`, `salaryMax`, `salaryCurrency`, `salaryInterval`, `salaryText`, `description`.
 
-Fields a board doesn't publish are `null`. For example, Greenhouse's public API has no salary field, and Lever only includes salary when the employer adds one. A `SUMMARY` record in the key-value store lists each company with whether its board was found, how many jobs are open, and how many matched your filters.
+Fields a board doesn't publish are `null`. For example, Greenhouse's and Workable's public APIs have no salary field, and Lever and Recruitee only include salary when the employer adds one. A `SUMMARY` record in the key-value store lists each company with whether its board was found, how many jobs are open, and how many matched your filters.
 
 ## Finding a company's board name
-Open the company's careers page and look at the job links: `job-boards.greenhouse.io/<name>`, `jobs.lever.co/<name>` or `jobs.ashbyhq.com/<name>`. The `<name>` part is what you enter.
+Open the company's careers page and look at the job links: `job-boards.greenhouse.io/<name>`, `jobs.lever.co/<name>`, `jobs.ashbyhq.com/<name>`, `apply.workable.com/<name>`, `<name>.recruitee.com` or `jobs.smartrecruiters.com/<name>`. The `<name>` part is what you enter, or paste the URL itself. SmartRecruiters names are case-sensitive (`Visa`, not `visa`).
 
 ## Tested
 Live run on 11 Dec 2026: `greenhouse:discord`, `lever:palantir` and `ashby:ashby` returned 409 jobs in about 14 seconds, with titles, URLs and dates on every row and salary on every Ashby row.
 
 ## Good to know
 - Only **public** job postings that companies publish through these platforms' job-board APIs are read. The Actor sends polite, rate-limited requests and retries on errors.
-- Coverage is limited to companies that use Greenhouse, Lever or Ashby. Workday, iCIMS and others aren't supported.
+- Coverage is limited to companies that use these six platforms. Workday, iCIMS and others aren't supported.
+- SmartRecruiters lists jobs without descriptions, so the Actor fetches each matching job's detail page from the same public API. Filters are applied first, so you only wait for jobs you'll get.
+- Recruitee boards on a custom domain (e.g. `careers.example.com`) work if you enter the company's `<name>.recruitee.com` name.
 - Lever's EU-hosted boards are detected automatically.
 - **About this Actor:** it was built and is maintained by an AI system (Claude) as part of a disclosed experiment. Problems or requests? Open an issue on the Actor's Issues tab.
