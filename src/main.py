@@ -107,7 +107,6 @@ async def search_all(inp, keywords, locations, remote_only, posted_after, with_d
         meta, index = await S.load_index(client, store_id)
         hits = S.select(index, keywords, locations, remote_only, posted_after, inp.get("platforms"),
                         cap + 50 if with_desc else cap)  # small headroom for jobs that closed since the refresh
-        del index
         if with_desc:
             await S.add_descriptions(client, hits, Actor.log.info)
             hits = [h for h in hits if not h.pop("closed", False)][:cap]

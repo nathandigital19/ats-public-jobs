@@ -215,3 +215,11 @@ def test_search_descriptions_and_closed():
     asyncio.run(go())
     by = {j["jobId"]: j for j in jobs}
     assert by["81B46579FE"]["description"] == "Democratize good AI" and by["2"].get("closed") is True
+
+
+def test_index_lines_roundtrip_and_stream_search():
+    lines = [I.json.dumps(j, separators=(",", ":")) for j in IDX]
+    blob = I.pack_lines(lines)
+    assert [j["jobId"] for j in I.iter_jobs(blob)] == [j["jobId"] for j in IDX]
+    assert [j["jobId"] for j in I.iter_jobs(I.pack(IDX))] == [j["jobId"] for j in IDX]  # older array format
+    assert [j["jobId"] for j in SR.select(I.iter_jobs(blob), ["engineer"], [], False, None, None, 10)] == ["81B46579FE", "2"]

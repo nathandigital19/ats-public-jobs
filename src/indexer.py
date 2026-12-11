@@ -120,7 +120,7 @@ async def discover(client: httpx.AsyncClient, collections: list[str], log, max_p
 async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency: int, log, deadline: float):
     """Fetch every board. Updates board status in place; returns list of compact job records."""
     sem = asyncio.Semaphore(concurrency)
-    jobs: list[dict] = []
+    jobs: list[str] = []  # one compact JSON line per job (dicts for 200k+ jobs would exhaust memory)
     done = 0
 
     async def one(key: str, info: dict):
@@ -145,7 +145,9 @@ async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency:
         for r in recs:
             r.pop("_detail", None)
             r["board"] = slug
-            jobs.append({k: r[k] for k in KEEP if r.get(k) not in (None, "", [])})  # compact: omit empty fields
+            jobs.append(json.dumps({k: r[k] for k in KEEP if r.get(k) not in (None, "", [])},
+                                   separators=(",", ":"), ensure_ascii=False))  # compact: omit empty fields
+        recs.clear()
 
     await asyncio.gather(*(one(k, v) for k, v in boards.items() if v.get("misses", 0) < 3))
     return jobs
@@ -153,6 +155,33 @@ async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency:
 
 def pack(obj) -> bytes:
     return gzip.compress(json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8"), 6)
+
+
+def pack_lines(lines: list[str]) -> bytes:
+    return gzip.compress("\n".join(lines).encode("utf-8"), 6)
+
+
+def iter_jobs(data):
+    """Yield job dicts from an INDEX record: gzipped JSON lines (current) or a JSON array (older format)."""
+    if data is None:
+        return
+    if isinstance(data, list):
+        yield from data
+        return
+    raw = data
+    if isinstance(raw, (bytes, bytearray)):
+        try:
+            raw = gzip.decompress(raw)
+        except OSError:
+            pass
+        raw = raw.decode("utf-8")
+    raw = raw.lstrip()
+    if raw.startswith("["):
+        yield from json.loads(raw)
+        return
+    for line in raw.split("\n"):
+        if line:
+            yield json.loads(line)
 
 
 def unpack(data) -> object:
@@ -209,8 +238,9 @@ async def run_builder(Actor, inp: dict) -> None:
 
     live = {k: v for k, v in boards.items() if v.get("openJobs")}
     per_platform: dict[str, int] = {}
-    for j in jobs:
-        per_platform[j["source"]] = per_platform.get(j["source"], 0) + 1
+    for line in jobs:
+        src = line[11:line.index('"', 11)] if line.startswith('{"source":"') else "?"
+        per_platform[src] = per_platform.get(src, 0) + 1
     meta = {
         "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "boardsKnown": len(boards), "boardsWithJobs": len(live), "jobs": len(jobs),
@@ -218,7 +248,7 @@ async def run_builder(Actor, inp: dict) -> None:
         "partial": time.monotonic() > deadline,
     }
     await store.set_value("BOARDS", pack(boards), content_type="application/gzip")
-    await store.set_value("INDEX", pack(jobs), content_type="application/gzip")
+    await store.set_value("INDEX", pack_lines(jobs), content_type="application/gzip")
     await store.set_value("INDEX_META", meta)
     await Actor.set_value("OUTPUT", meta)
     await Actor.set_status_message(f"Index: {len(jobs)} jobs from {len(live)} boards ({meta['crawlSeconds']} s)")

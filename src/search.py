@@ -7,7 +7,7 @@ import os
 import httpx
 
 from .fetchers import FETCHERS, enrich
-from .indexer import unpack
+from .indexer import iter_jobs
 from .normalize import matches
 
 # Public, read-only key-value store written daily by the private index-builder Actor.
@@ -22,10 +22,10 @@ async def load_index(client: httpx.AsyncClient, store_id: str):
     meta = meta_r.json() if meta_r.status_code == 200 else {}
     r = await client.get(INDEX_URL.format(store=store_id, key="INDEX"), timeout=300)
     r.raise_for_status()
-    return meta, unpack(r.content)
+    return meta, iter_jobs(r.content)  # lazy: jobs are decoded and filtered one at a time
 
 
-def select(index: list[dict], keywords, locations, remote_only, posted_after, platforms, cap: int) -> list[dict]:
+def select(index, keywords, locations, remote_only, posted_after, platforms, cap: int) -> list[dict]:
     plats = {p.lower() for p in platforms or []}
     hits = [j for j in index
             if (not plats or j.get("source") in plats)
