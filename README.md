@@ -21,7 +21,7 @@ Leave **Companies** empty and give **title keywords** and/or **locations**: the 
 { "titleKeywords": ["data engineer", "analytics engineer"], "locations": ["London", "Remote"], "maxJobs": 200 }
 ```
 
-In search mode, leaving **Max jobs** at 0 returns the 1,000 newest matches. The `SUMMARY` record shows when the index was last refreshed and how many companies it covers. Use **Platforms** to limit the search to, for example, Greenhouse and Ashby.
+Coverage today is strongest for Greenhouse and Ashby; Lever coverage in search mode is limited to EU-hosted boards for now, so name Lever companies directly. In search mode, leaving **Max jobs** at 0 returns the 1,000 newest matches. The `SUMMARY` record shows when the index was last refreshed and how many companies it covers. Use **Platforms** to limit the search to, for example, Greenhouse and Ashby.
 
 ## Input
 | Field | What it does |
@@ -39,7 +39,7 @@ In search mode, leaving **Max jobs** at 0 returns the 1,000 newest matches. The 
 ```
 
 ## Output (one row per job)
-`source`, `company`, `jobId`, `title`, `department`, `team`, `location`, `allLocations`, `country`, `remote`, `workplaceType`, `employmentType`, `postedAt`, `updatedAt`, `url`, `applyUrl`, `salaryMin`, `salaryMax`, `salaryCurrency`, `salaryInterval`, `salaryText`, `description`.
+`source`, `company`, `jobId`, `title`, `department`, `team`, `location`, `allLocations`, `country`, `remote`, `workplaceType`, `employmentType`, `postedAt`, `updatedAt`, `url`, `applyUrl`, `salaryMin`, `salaryMax`, `salaryCurrency`, `salaryInterval`, `salaryText`, `description` (search mode also adds `board`, the company's board name).
 
 Fields a board doesn't publish are `null`. For example, Greenhouse's and Workable's public APIs have no salary field, and Lever and Recruitee only include salary when the employer adds one. A `SUMMARY` record in the key-value store lists each company with whether its board was found, how many jobs are open, and how many matched your filters.
 
