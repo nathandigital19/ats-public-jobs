@@ -2,7 +2,8 @@ name: Publish to MCP Registry
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["server.json"]   # publishes when the registry metadata (and its version) changes
   workflow_dispatch:
 
 jobs:
