@@ -50,9 +50,9 @@ def board_key(platform: str, slug: str) -> str:
 
 
 async def _cc_get(client: httpx.AsyncClient, url: str, params: dict, log) -> str | None:
-    for attempt in range(5):
+    for attempt in range(4):
         try:
-            r = await client.get(url, params=params, timeout=120)
+            r = await client.get(url, params=params, timeout=60)
             if r.status_code == 200:
                 return r.text
             if r.status_code == 404:
@@ -63,12 +63,16 @@ async def _cc_get(client: httpx.AsyncClient, url: str, params: dict, log) -> str
     return None
 
 
-async def discover(client: httpx.AsyncClient, collections: list[str], log, max_pages: int = 200) -> dict[str, str]:
+async def discover(client: httpx.AsyncClient, collections: list[str], log, max_pages: int = 200,
+                   deadline: float | None = None, on_progress=None) -> dict[str, str]:
     """Returns {board_key: original_slug} found in the Common Crawl URL index."""
     found: dict[str, str] = {}
     for coll in collections:
         api = f"{CC_INDEX}/{coll}-index"
         for platform, pattern, rx in PATTERNS:
+            if deadline and time.monotonic() > deadline:
+                log("Discovery time budget used up; continuing with boards found so far.")
+                return found
             meta = await _cc_get(client, api, {"url": pattern, "showNumPages": "true"}, log)
             try:
                 pages = min(int(json.loads(meta)["pages"]), max_pages) if meta else 0
@@ -93,6 +97,8 @@ async def discover(client: httpx.AsyncClient, collections: list[str], log, max_p
                     found.setdefault(board_key(platform, slug), slug)
                 await asyncio.sleep(1)  # be polite to the public index
             log(f"{coll} {pattern}: {pages} pages, +{len(found) - before} boards")
+            if on_progress:
+                await on_progress(found)
     return found
 
 
@@ -124,7 +130,7 @@ async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency:
         for r in recs:
             r.pop("_detail", None)
             r["board"] = slug
-            jobs.append({k: r.get(k) for k in KEEP})
+            jobs.append({k: r[k] for k in KEEP if r.get(k) not in (None, "", [])})  # compact: omit empty fields
 
     await asyncio.gather(*(one(k, v) for k, v in boards.items() if v.get("misses", 0) < 3))
     return jobs
@@ -161,14 +167,20 @@ async def run_builder(Actor, inp: dict) -> None:
             if not colls:
                 r = await client.get(f"{CC_INDEX}/collinfo.json", timeout=60)
                 colls = [c["id"] for c in r.json()[: int(inp.get("builderCollectionCount") or 2)]]
-            found = await discover(client, colls, log, int(inp.get("builderMaxPages") or 200))
-            new = 0
-            for key, slug in found.items():
-                if key not in boards:
-                    boards[key] = {"platform": key.split(":", 1)[0], "slug": slug, "misses": 0}
-                    new += 1
+            async def merge(found: dict[str, str]) -> int:
+                new = 0
+                for key, slug in found.items():
+                    if key not in boards:
+                        boards[key] = {"platform": key.split(":", 1)[0], "slug": slug, "misses": 0}
+                        new += 1
+                await store.set_value("BOARDS", pack(boards), content_type="application/gzip")
+                return new
+
+            disc_deadline = time.monotonic() + float(inp.get("builderDiscoverMinutes") or 20) * 60
+            found = await discover(client, colls, log, int(inp.get("builderMaxPages") or 200),
+                                   disc_deadline, merge)
+            new = await merge(found)
             log(f"Discovery: {len(found)} boards seen, {new} new, {len(boards)} total")
-            await store.set_value("BOARDS", pack(boards), content_type="application/gzip")
 
         limit = int(inp.get("builderMaxBoards") or 0)
         todo = dict(list(boards.items())[:limit]) if limit else boards

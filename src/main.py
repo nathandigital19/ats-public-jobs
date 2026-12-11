@@ -112,10 +112,13 @@ async def search_all(inp, keywords, locations, remote_only, posted_after, with_d
             await S.add_descriptions(client, hits, Actor.log.info)
             hits = [h for h in hits if not h.pop("closed", False)][:cap]
     pushed = 0
+    from .indexer import KEEP
     for rec in hits:
         rec.pop("_detail", None)
+        rec = {**{k: None for k in KEEP}, "allLocations": [], **rec}  # restore the full output schema
         if not with_desc:
             rec["description"] = None
+        rec.setdefault("description", None)
         res = await Actor.push_data(rec, charged_event_name=EVENT)
         pushed += 1
         if res is not None and res.event_charge_limit_reached:
