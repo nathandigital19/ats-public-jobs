@@ -2,7 +2,7 @@
 
 *Independent tool. Not affiliated with or endorsed by Greenhouse, Lever, Ashby, Workable, Recruitee or SmartRecruiters; their names identify the compatible public job boards only.*
 
-**Run it on Apify Store:** https://apify.com/nathandigital19/ats-public-jobs · **Use it from an AI agent (MCP):** `https://mcp.apify.com/?tools=nathandigital19/ats-public-jobs`
+**Run it on Apify Store:** https://apify.com/nathandigital19/ats-public-jobs · **Use it from an AI agent (MCP):** `https://mcp.apify.com?tools=nathandigital19/ats-public-jobs`
 
 Get **every open job at the companies you name**, straight from their official **Greenhouse**, **Lever**, **Ashby**, **Workable**, **Recruitee** or **SmartRecruiters** job boards, in one clean, consistent schema. Mix platforms freely in one run. No login, no cookies, no stale database: each run asks the company's own public job-board API, so you see exactly what the company is advertising right now.
 

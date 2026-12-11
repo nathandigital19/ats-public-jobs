@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.nathandigital19/company-jobs-api",
+  "title": "Company Jobs API (Greenhouse, Lever, Ashby, Workable, Recruitee, SmartRecruiters)",
+  "description": "Live open jobs for named companies from six ATS public job boards. Runs on Apify; pay per job.",
+  "version": "1.1.0",
+  "websiteUrl": "https://apify.com/nathandigital19/ats-public-jobs",
+  "repository": {
+    "url": "https://github.com/nathandigital19/ats-public-jobs",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.apify.com?tools=nathandigital19/ats-public-jobs",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Your Apify API token as 'Bearer <APIFY_TOKEN>' (or connect without it and sign in with Apify OAuth). Runs are billed to your Apify account at $1.00 per 1,000 jobs + $0.002 per run.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
