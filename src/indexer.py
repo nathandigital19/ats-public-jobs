@@ -214,7 +214,8 @@ def unpack(data) -> object:
 async def run_builder(Actor, inp: dict) -> None:
     log = Actor.log.info
     started = time.monotonic()
-    max_minutes = float(inp.get("builderMaxMinutes") or 40)
+    # Hard caps keep the daily refresh inside Apify's free monthly credit whatever the input says.
+    max_minutes = min(float(inp.get("builderMaxMinutes") or 8), float(inp.get("builderHardCapMinutes") or 10))
     deadline = started + max_minutes * 60
     store = await Actor.open_key_value_store(name=STORE_NAME)
     boards: dict[str, dict] = unpack(await store.get_value("BOARDS")) or {}
@@ -225,7 +226,7 @@ async def run_builder(Actor, inp: dict) -> None:
             colls = inp.get("builderCollections") or []
             if not colls:
                 r = await client.get(f"{CC_INDEX}/collinfo.json", timeout=60)
-                colls = [c["id"] for c in r.json()[: int(inp.get("builderCollectionCount") or 2)]]
+                colls = [c["id"] for c in r.json()[: int(inp.get("builderCollectionCount") or 1)]]
             done = set(await store.get_value("DISCOVERY_DONE") or [])
             done |= {f"{c}|{p}" for c in colls for p in inp.get("builderSkipPatterns") or []}
 
@@ -239,8 +240,8 @@ async def run_builder(Actor, inp: dict) -> None:
                 await store.set_value("BOARDS", pack(boards), content_type="application/gzip")
                 return new
 
-            disc_deadline = time.monotonic() + float(inp.get("builderDiscoverMinutes") or 20) * 60
-            found = await discover(client, colls, log, int(inp.get("builderMaxPages") or 200),
+            disc_deadline = time.monotonic() + min(float(inp.get("builderDiscoverMinutes") or 2), 4) * 60
+            found = await discover(client, colls, log, int(inp.get("builderMaxPages") or 30),
                                    disc_deadline, merge, done)
             await store.set_value("DISCOVERY_DONE", sorted(done))
             new = await merge(found)
@@ -249,7 +250,7 @@ async def run_builder(Actor, inp: dict) -> None:
         limit = int(inp.get("builderMaxBoards") or 0)
         todo = dict(list(boards.items())[:limit]) if limit else boards
         deadline = time.monotonic() + max_minutes * 60  # crawl budget starts after discovery
-        jobs, crawled = await crawl(client, todo, int(inp.get("builderConcurrency") or 12), log, deadline)
+        jobs, crawled = await crawl(client, todo, min(int(inp.get("builderConcurrency") or 12), 16), log, deadline)
 
     # Carry over jobs from boards this run didn't reach (time budget), so the index stays complete.
     kept = 0
