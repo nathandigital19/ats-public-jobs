@@ -26,14 +26,14 @@ CC_INDEX = "https://index.commoncrawl.org"
 PATTERNS = [
     ("greenhouse", "job-boards.greenhouse.io/*", re.compile(r"//job-boards\.greenhouse\.io/([^/?#]+)", re.I)),
     ("greenhouse", "boards.greenhouse.io/*", re.compile(r"//boards\.greenhouse\.io/([^/?#]+)", re.I)),
-    *[("lever", f"jobs.lever.co/{c}*", re.compile(r"//jobs\.lever\.co/([^/?#]+)", re.I))
-      for c in "abcdefghijklmnopqrstuvwxyz0123456789"],  # split: the whole domain times out on the CC index
     ("lever", "jobs.eu.lever.co/*", re.compile(r"//jobs\.eu\.lever\.co/([^/?#]+)", re.I)),
     ("ashby", "jobs.ashbyhq.com/*", re.compile(r"//jobs\.ashbyhq\.com/([^/?#]+)", re.I)),
     ("workable", "apply.workable.com/*", re.compile(r"//apply\.workable\.com/([^/?#]+)", re.I)),
     ("smartrecruiters", "jobs.smartrecruiters.com/*", re.compile(r"//jobs\.smartrecruiters\.com/([^/?#]+)", re.I)),
     ("smartrecruiters", "careers.smartrecruiters.com/*", re.compile(r"//careers\.smartrecruiters\.com/([^/?#]+)", re.I)),
     ("recruitee", "*.recruitee.com", re.compile(r"//([a-z0-9-]+)\.recruitee\.com", re.I)),
+    *[("lever", f"jobs.lever.co/{c}*", re.compile(r"//jobs\.lever\.co/([^/?#]+)", re.I))
+      for c in "abcdefghijklmnopqrstuvwxyz0123456789"],  # split: the whole domain times out on the CC index
 ]
 STOP = {"embed", "jobs", "j", "api", "www", "app", "careers", "static", "assets", "login", "signup", "oauth",
         "favicon.ico", "robots.txt", "sitemap.xml", "widget", "v1", "", "boards", "search", "help", "support",
@@ -182,7 +182,10 @@ async def run_builder(Actor, inp: dict) -> None:
             if not colls:
                 r = await client.get(f"{CC_INDEX}/collinfo.json", timeout=60)
                 colls = [c["id"] for c in r.json()[: int(inp.get("builderCollectionCount") or 2)]]
+            done = set(await store.get_value("DISCOVERY_DONE") or [])
+
             async def merge(found: dict[str, str]) -> int:
+                await store.set_value("DISCOVERY_DONE", sorted(done))
                 new = 0
                 for key, slug in found.items():
                     if key not in boards:
@@ -191,7 +194,6 @@ async def run_builder(Actor, inp: dict) -> None:
                 await store.set_value("BOARDS", pack(boards), content_type="application/gzip")
                 return new
 
-            done = set(await store.get_value("DISCOVERY_DONE") or [])
             disc_deadline = time.monotonic() + float(inp.get("builderDiscoverMinutes") or 20) * 60
             found = await discover(client, colls, log, int(inp.get("builderMaxPages") or 200),
                                    disc_deadline, merge, done)
