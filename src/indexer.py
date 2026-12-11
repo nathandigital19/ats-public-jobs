@@ -26,7 +26,8 @@ CC_INDEX = "https://index.commoncrawl.org"
 PATTERNS = [
     ("greenhouse", "job-boards.greenhouse.io/*", re.compile(r"//job-boards\.greenhouse\.io/([^/?#]+)", re.I)),
     ("greenhouse", "boards.greenhouse.io/*", re.compile(r"//boards\.greenhouse\.io/([^/?#]+)", re.I)),
-    ("lever", "jobs.lever.co/*", re.compile(r"//jobs\.lever\.co/([^/?#]+)", re.I)),
+    *[("lever", f"jobs.lever.co/{c}*", re.compile(r"//jobs\.lever\.co/([^/?#]+)", re.I))
+      for c in "abcdefghijklmnopqrstuvwxyz0123456789"],  # split: the whole domain times out on the CC index
     ("lever", "jobs.eu.lever.co/*", re.compile(r"//jobs\.eu\.lever\.co/([^/?#]+)", re.I)),
     ("ashby", "jobs.ashbyhq.com/*", re.compile(r"//jobs\.ashbyhq\.com/([^/?#]+)", re.I)),
     ("workable", "apply.workable.com/*", re.compile(r"//apply\.workable\.com/([^/?#]+)", re.I)),
@@ -50,9 +51,9 @@ def board_key(platform: str, slug: str) -> str:
 
 
 async def _cc_get(client: httpx.AsyncClient, url: str, params: dict, log) -> str | None:
-    for attempt in range(4):
+    for attempt in range(3):
         try:
-            r = await client.get(url, params=params, timeout=60)
+            r = await client.get(url, params=params, timeout=45)
             if r.status_code == 200:
                 return r.text
             if r.status_code == 404:
@@ -80,7 +81,11 @@ async def discover(client: httpx.AsyncClient, collections: list[str], log, max_p
                 pages = 0
             before = len(found)
             for page in range(pages):
+                if deadline and time.monotonic() > deadline:
+                    break
                 text = await _cc_get(client, api, {"url": pattern, "output": "json", "fl": "url", "page": page}, log)
+                if text is None:
+                    break  # index unhealthy for this pattern; move on rather than burn the budget
                 if not text:
                     continue
                 for line in text.splitlines():
@@ -184,6 +189,7 @@ async def run_builder(Actor, inp: dict) -> None:
 
         limit = int(inp.get("builderMaxBoards") or 0)
         todo = dict(list(boards.items())[:limit]) if limit else boards
+        deadline = time.monotonic() + max_minutes * 60  # crawl budget starts after discovery
         jobs = await crawl(client, todo, int(inp.get("builderConcurrency") or 24), log, deadline)
 
     live = {k: v for k, v in boards.items() if v.get("openJobs")}
