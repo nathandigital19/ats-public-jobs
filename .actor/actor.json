@@ -13,10 +13,27 @@
       "views": {
         "overview": {
           "title": "Jobs",
-          "transformation": {"fields": ["company", "title", "location", "remote", "salaryText", "salaryMin", "salaryMax", "salaryCurrency", "postedAt", "url", "source"]},
-          "display": {"component": "table"}
+          "transformation": {
+            "fields": [
+              "company",
+              "title",
+              "location",
+              "remote",
+              "salaryText",
+              "salaryMin",
+              "salaryMax",
+              "salaryCurrency",
+              "postedAt",
+              "url",
+              "source"
+            ]
+          },
+          "display": {
+            "component": "table"
+          }
         }
       }
     }
-  }
+  },
+  "output": "./output_schema.json"
 }
