@@ -124,6 +124,7 @@ async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency:
     # Gentler per-platform limits: Workable's public widget API rate-limits bursts.
     plat_sem = {"workable": asyncio.Semaphore(2), "recruitee": asyncio.Semaphore(4)}
     jobs: list[str] = []  # one compact JSON line per job (dicts for 200k+ jobs would exhaust memory)
+    crawled: set[str] = set()
     done = 0
 
     async def one(key: str, info: dict):
@@ -149,6 +150,7 @@ async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency:
             return
         info["misses"] = 0
         info["openJobs"] = len(recs)
+        crawled.add(board_key(platform, slug))
         for r in recs:
             r.pop("description", None)
             r.pop("_detail", None)
@@ -159,10 +161,11 @@ async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency:
 
     import gc
     items = [(k, v) for k, v in boards.items() if v.get("misses", 0) < 7]  # a week of misses before dropping
+    items.sort(key=lambda kv: kv[1].get("checkedAt") or "")  # stalest first, so a time budget rotates fairly
     for i in range(0, len(items), 500):  # batches keep peak memory flat on 1 GB
         await asyncio.gather(*(one(k, v) for k, v in items[i:i + 500]))
         gc.collect()
-    return jobs
+    return jobs, crawled
 
 
 def pack(obj) -> bytes:
@@ -246,9 +249,19 @@ async def run_builder(Actor, inp: dict) -> None:
         limit = int(inp.get("builderMaxBoards") or 0)
         todo = dict(list(boards.items())[:limit]) if limit else boards
         deadline = time.monotonic() + max_minutes * 60  # crawl budget starts after discovery
-        jobs = await crawl(client, todo, int(inp.get("builderConcurrency") or 12), log, deadline)
+        jobs, crawled = await crawl(client, todo, int(inp.get("builderConcurrency") or 12), log, deadline)
 
-    live = {k: v for k, v in boards.items() if v.get("openJobs")}
+    # Carry over jobs from boards this run didn't reach (time budget), so the index stays complete.
+    kept = 0
+    for old in iter_jobs(await store.get_value("INDEX")):
+        key = board_key(old.get("source", ""), str(old.get("board", "")))
+        info = boards.get(key)
+        if key not in crawled and info and info.get("misses", 0) < 7:
+            jobs.append(json.dumps(old, separators=(",", ":"), ensure_ascii=False))
+            kept += 1
+    log(f"Refreshed {len(crawled)} boards this run; carried over {kept} jobs from boards not reached")
+
+    live = {k: v for k, v in boards.items() if v.get("openJobs") and v.get("misses", 0) < 7}
     per_platform: dict[str, int] = {}
     for line in jobs:
         src = line[11:line.index('"', 11)] if line.startswith('{"source":"') else "?"
@@ -257,6 +270,7 @@ async def run_builder(Actor, inp: dict) -> None:
         "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "boardsKnown": len(boards), "boardsWithJobs": len(live), "jobs": len(jobs),
         "jobsPerPlatform": per_platform, "crawlSeconds": round(time.monotonic() - started),
+        "boardsRefreshedThisRun": len(crawled), "jobsCarriedOver": kept,
         "partial": time.monotonic() > deadline,
     }
     await store.set_value("BOARDS", pack(boards), content_type="application/gzip")

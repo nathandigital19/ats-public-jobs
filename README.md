@@ -15,7 +15,7 @@ Get **every open job at the companies you name**, straight from their official *
 - **Research pay.** Salary ranges are included where the employer publishes them (common on Ashby, Lever and Recruitee).
 
 ## Search every company at once (new)
-Leave **Companies** empty and give **title keywords** and/or **locations**: the Actor searches our daily index of every public job board we know on these six platforms (thousands of companies, discovered from the Common Crawl web index) and returns the newest matches first. With **Include description** on, each matched job's full description is fetched live from the company's board, and jobs that have closed since the last refresh are dropped, so you aren't charged for them.
+Leave **Companies** empty and give **title keywords** and/or **locations**: the Actor searches our continuously refreshed index of the public job boards we know on these six platforms (most boards are refreshed daily) (thousands of companies, discovered from the Common Crawl web index) and returns the newest matches first. With **Include description** on, each matched job's full description is fetched live from the company's board, and jobs that have closed since the last refresh are dropped, so you aren't charged for them.
 
 ```json
 { "titleKeywords": ["data engineer", "analytics engineer"], "locations": ["London", "Remote"], "maxJobs": 200 }
