@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -9,6 +10,7 @@ from apify import Actor
 
 from .fetchers import enrich, fetch_company
 from .normalize import matches
+from . import search as S
 
 EVENT = "job"
 
@@ -16,10 +18,11 @@ EVENT = "job"
 async def main() -> None:
     async with Actor:
         inp = await Actor.get_input() or {}
-        companies = [c for c in (inp.get("companies") or []) if isinstance(c, str) and c.strip()]
-        if not companies:
-            await Actor.fail(status_message="Add at least one company, e.g. 'greenhouse:discord' or 'lever:palantir'.")
+        if os.environ.get("ATS_MODE") == "builder":  # private index-builder Actor only
+            from .indexer import run_builder
+            await run_builder(Actor, inp)
             return
+        companies = [c for c in (inp.get("companies") or []) if isinstance(c, str) and c.strip()]
         keywords = [k for k in inp.get("titleKeywords") or [] if k]
         locations = [l for l in inp.get("locations") or [] if l]
         remote_only = bool(inp.get("remoteOnly"))
@@ -27,6 +30,13 @@ async def main() -> None:
         posted_after = datetime.now(timezone.utc) - timedelta(days=int(days)) if days else None
         with_desc = bool(inp.get("includeDescription", True))
         max_jobs = int(inp.get("maxJobs") or 0)
+        if not companies:
+            if not (keywords or locations or remote_only or days):
+                await Actor.fail(status_message="Name companies (e.g. 'greenhouse:discord'), or search all companies "
+                                                "with title keywords and/or locations.")
+                return
+            await search_all(inp, keywords, locations, remote_only, posted_after, with_desc, max_jobs)
+            return
 
         summary, selected = [], []
         limits = httpx.Limits(max_connections=10)
@@ -76,3 +86,40 @@ async def main() -> None:
         await Actor.set_value("SUMMARY", {"jobsReturned": pushed, "companies": summary})
         found = sum(1 for s in summary if s["found"])
         await Actor.set_status_message(f"{pushed} jobs from {found}/{len(companies)} companies.")
+
+
+async def search_all(inp, keywords, locations, remote_only, posted_after, with_desc, max_jobs) -> None:
+    """Search mode: no companies given, so search the shared index of every known board."""
+    store_id = S.INDEX_STORE_ID
+    if not store_id:
+        await Actor.fail(status_message="Search across all companies isn't available yet. Name companies instead.")
+        return
+    cap = max_jobs or S.SEARCH_DEFAULT_CAP
+    if not max_jobs:
+        Actor.log.info(f"Max jobs not set: returning at most {cap} newest matches. Set 'Max jobs' to change this.")
+    try:
+        budget = Actor.get_charging_manager().calculate_max_event_charge_count_within_limit(EVENT)
+    except Exception:  # noqa: BLE001
+        budget = None
+    if budget is not None:
+        cap = min(cap, max(0, budget))
+    async with httpx.AsyncClient(follow_redirects=True, limits=httpx.Limits(max_connections=10)) as client:
+        meta, index = await S.load_index(client, store_id)
+        hits = S.select(index, keywords, locations, remote_only, posted_after, inp.get("platforms"),
+                        cap + 50 if with_desc else cap)  # small headroom for jobs that closed since the refresh
+        del index
+        if with_desc:
+            await S.add_descriptions(client, hits, Actor.log.info)
+            hits = [h for h in hits if not h.pop("closed", False)][:cap]
+    pushed = 0
+    for rec in hits:
+        rec.pop("_detail", None)
+        if not with_desc:
+            rec["description"] = None
+        res = await Actor.push_data(rec, charged_event_name=EVENT)
+        pushed += 1
+        if res is not None and res.event_charge_limit_reached:
+            break
+    await Actor.set_value("SUMMARY", {"mode": "search", "jobsReturned": pushed, "index": meta})
+    await Actor.set_status_message(
+        f"{pushed} jobs from the index of {meta.get('boardsWithJobs', '?')} companies (refreshed {meta.get('updatedAt', '?')}).")

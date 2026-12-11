@@ -4,9 +4,9 @@
   "schemaVersion": 1,
   "properties": {
     "companies": {
-      "title": "Companies",
+      "title": "Companies (leave empty to search all)",
       "type": "array",
-      "description": "One per line. Use platform:name, e.g. greenhouse:discord, lever:palantir, ashby:ashby, workable:huggingface, recruitee:bunq, smartrecruiters:BoschGroup, or paste a careers-page URL (job-boards.greenhouse.io/discord, jobs.lever.co/palantir, jobs.ashbyhq.com/ashby, apply.workable.com/huggingface, bunq.recruitee.com, jobs.smartrecruiters.com/BoschGroup). A bare name is tried on each platform in turn.",
+      "description": "Leave empty to SEARCH ALL COMPANIES in our daily index (use title keywords and/or locations). Or name companies, one per line: platform:name (greenhouse:discord, lever:palantir, ashby:ashby, workable:huggingface, recruitee:bunq, smartrecruiters:BoschGroup) or a careers-page URL. A bare name is tried on each platform in turn.",
       "editor": "stringList",
       "prefill": [
         "greenhouse:discord",
@@ -25,6 +25,23 @@
       "type": "array",
       "description": "Keep jobs whose location text contains any of these, e.g. London, United Kingdom, Remote.",
       "editor": "stringList"
+    },
+    "platforms": {
+      "title": "Platforms (search mode)",
+      "type": "array",
+      "editor": "select",
+      "description": "Search mode only: limit to these job-board platforms. Empty = all six.",
+      "items": {
+        "type": "string",
+        "enum": [
+          "greenhouse",
+          "lever",
+          "ashby",
+          "workable",
+          "recruitee",
+          "smartrecruiters"
+        ]
+      }
     },
     "remoteOnly": {
       "title": "Remote only",
@@ -47,12 +64,10 @@
     "maxJobs": {
       "title": "Max jobs",
       "type": "integer",
-      "description": "Stop after this many jobs (each job is one charged result). 0 = no limit.",
+      "description": "Stop after this many jobs (each job is one charged result). 0 = no limit when you name companies; in search mode 0 means the 1,000 newest matches.",
       "default": 0,
       "minimum": 0
     }
   },
-  "required": [
-    "companies"
-  ]
+  "required": []
 }

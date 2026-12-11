@@ -1,0 +1,192 @@
+"""Index builder (runs only in the private builder Actor, ATS_MODE=builder).
+
+1. Discover public job-board names from the Common Crawl URL index (no scraping of the boards' HTML).
+2. Fetch every known board through the same official public job-board APIs the main Actor uses.
+3. Write a compact, gzipped index of open jobs (no descriptions) to a named key-value store that
+   the public Actor reads in search mode.
+"""
+from __future__ import annotations
+
+import asyncio
+import gzip
+import json
+import re
+import time
+from datetime import datetime, timezone
+from urllib.parse import unquote
+
+import httpx
+
+from .fetchers import FETCHERS
+
+STORE_NAME = "ats-jobs-index"
+CC_INDEX = "https://index.commoncrawl.org"
+
+# (platform, CC url pattern, regex that pulls the board name out of a crawled URL)
+PATTERNS = [
+    ("greenhouse", "job-boards.greenhouse.io/*", re.compile(r"//job-boards\.greenhouse\.io/([^/?#]+)", re.I)),
+    ("greenhouse", "boards.greenhouse.io/*", re.compile(r"//boards\.greenhouse\.io/([^/?#]+)", re.I)),
+    ("lever", "jobs.lever.co/*", re.compile(r"//jobs\.lever\.co/([^/?#]+)", re.I)),
+    ("lever", "jobs.eu.lever.co/*", re.compile(r"//jobs\.eu\.lever\.co/([^/?#]+)", re.I)),
+    ("ashby", "jobs.ashbyhq.com/*", re.compile(r"//jobs\.ashbyhq\.com/([^/?#]+)", re.I)),
+    ("workable", "apply.workable.com/*", re.compile(r"//apply\.workable\.com/([^/?#]+)", re.I)),
+    ("smartrecruiters", "jobs.smartrecruiters.com/*", re.compile(r"//jobs\.smartrecruiters\.com/([^/?#]+)", re.I)),
+    ("smartrecruiters", "careers.smartrecruiters.com/*", re.compile(r"//careers\.smartrecruiters\.com/([^/?#]+)", re.I)),
+    ("recruitee", "*.recruitee.com", re.compile(r"//([a-z0-9-]+)\.recruitee\.com", re.I)),
+]
+STOP = {"embed", "jobs", "j", "api", "www", "app", "careers", "static", "assets", "login", "signup", "oauth",
+        "favicon.ico", "robots.txt", "sitemap.xml", "widget", "v1", "", "boards", "search", "help", "support",
+        "privacy", "terms", "cdn", "mail", "blog", "status", "docs", "demo", "test", "sandbox", "en", "de", "fr"}
+SLUG_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
+
+# Fields kept in the index (descriptions are fetched live, only for jobs a search returns).
+KEEP = ["source", "company", "board", "jobId", "title", "department", "team", "location", "allLocations",
+        "country", "remote", "workplaceType", "employmentType", "postedAt", "updatedAt", "url", "applyUrl",
+        "salaryMin", "salaryMax", "salaryCurrency", "salaryInterval", "salaryText"]
+
+
+def board_key(platform: str, slug: str) -> str:
+    return f"{platform}:{slug.lower()}"
+
+
+async def _cc_get(client: httpx.AsyncClient, url: str, params: dict, log) -> str | None:
+    for attempt in range(5):
+        try:
+            r = await client.get(url, params=params, timeout=120)
+            if r.status_code == 200:
+                return r.text
+            if r.status_code == 404:
+                return ""
+        except httpx.HTTPError as e:  # Common Crawl's index is often slow; back off and retry
+            log(f"CC retry {attempt + 1}: {type(e).__name__}")
+        await asyncio.sleep(5 * (attempt + 1))
+    return None
+
+
+async def discover(client: httpx.AsyncClient, collections: list[str], log, max_pages: int = 200) -> dict[str, str]:
+    """Returns {board_key: original_slug} found in the Common Crawl URL index."""
+    found: dict[str, str] = {}
+    for coll in collections:
+        api = f"{CC_INDEX}/{coll}-index"
+        for platform, pattern, rx in PATTERNS:
+            meta = await _cc_get(client, api, {"url": pattern, "showNumPages": "true"}, log)
+            try:
+                pages = min(int(json.loads(meta)["pages"]), max_pages) if meta else 0
+            except (ValueError, KeyError, TypeError):
+                pages = 0
+            before = len(found)
+            for page in range(pages):
+                text = await _cc_get(client, api, {"url": pattern, "output": "json", "fl": "url", "page": page}, log)
+                if not text:
+                    continue
+                for line in text.splitlines():
+                    try:
+                        u = json.loads(line)["url"]
+                    except (ValueError, KeyError):
+                        continue
+                    m = rx.search(u)
+                    if not m:
+                        continue
+                    slug = unquote(m.group(1)).strip()
+                    if slug.lower() in STOP or not SLUG_OK.match(slug):
+                        continue
+                    found.setdefault(board_key(platform, slug), slug)
+                await asyncio.sleep(1)  # be polite to the public index
+            log(f"{coll} {pattern}: {pages} pages, +{len(found) - before} boards")
+    return found
+
+
+async def crawl(client: httpx.AsyncClient, boards: dict[str, dict], concurrency: int, log, deadline: float):
+    """Fetch every board. Updates board status in place; returns list of compact job records."""
+    sem = asyncio.Semaphore(concurrency)
+    jobs: list[dict] = []
+    done = 0
+
+    async def one(key: str, info: dict):
+        nonlocal done
+        if time.monotonic() > deadline:
+            return
+        platform, slug = info["platform"], info["slug"]
+        async with sem:
+            try:
+                recs = await FETCHERS[platform](client, slug, False)
+            except Exception:  # noqa: BLE001 - one bad board must not stop the crawl
+                recs = None
+        done += 1
+        if done % 500 == 0:
+            log(f"crawled {done}/{len(boards)} boards, {len(jobs)} jobs so far")
+        info["checkedAt"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        if recs is None:
+            info["misses"] = info.get("misses", 0) + 1
+            return
+        info["misses"] = 0
+        info["openJobs"] = len(recs)
+        for r in recs:
+            r.pop("_detail", None)
+            r["board"] = slug
+            jobs.append({k: r.get(k) for k in KEEP})
+
+    await asyncio.gather(*(one(k, v) for k, v in boards.items() if v.get("misses", 0) < 3))
+    return jobs
+
+
+def pack(obj) -> bytes:
+    return gzip.compress(json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8"), 6)
+
+
+def unpack(data) -> object:
+    if data is None:
+        return None
+    if isinstance(data, (bytes, bytearray)):
+        try:
+            data = gzip.decompress(data)
+        except OSError:
+            pass
+        return json.loads(data)
+    return data
+
+
+async def run_builder(Actor, inp: dict) -> None:
+    log = Actor.log.info
+    started = time.monotonic()
+    max_minutes = float(inp.get("builderMaxMinutes") or 40)
+    deadline = started + max_minutes * 60
+    store = await Actor.open_key_value_store(name=STORE_NAME)
+    boards: dict[str, dict] = unpack(await store.get_value("BOARDS")) or {}
+    log(f"Loaded {len(boards)} known boards")
+
+    async with httpx.AsyncClient(follow_redirects=True, limits=httpx.Limits(max_connections=40)) as client:
+        if inp.get("builderDiscover", True):
+            colls = inp.get("builderCollections") or []
+            if not colls:
+                r = await client.get(f"{CC_INDEX}/collinfo.json", timeout=60)
+                colls = [c["id"] for c in r.json()[: int(inp.get("builderCollectionCount") or 2)]]
+            found = await discover(client, colls, log, int(inp.get("builderMaxPages") or 200))
+            new = 0
+            for key, slug in found.items():
+                if key not in boards:
+                    boards[key] = {"platform": key.split(":", 1)[0], "slug": slug, "misses": 0}
+                    new += 1
+            log(f"Discovery: {len(found)} boards seen, {new} new, {len(boards)} total")
+            await store.set_value("BOARDS", pack(boards), content_type="application/gzip")
+
+        limit = int(inp.get("builderMaxBoards") or 0)
+        todo = dict(list(boards.items())[:limit]) if limit else boards
+        jobs = await crawl(client, todo, int(inp.get("builderConcurrency") or 24), log, deadline)
+
+    live = {k: v for k, v in boards.items() if v.get("openJobs")}
+    per_platform: dict[str, int] = {}
+    for j in jobs:
+        per_platform[j["source"]] = per_platform.get(j["source"], 0) + 1
+    meta = {
+        "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "boardsKnown": len(boards), "boardsWithJobs": len(live), "jobs": len(jobs),
+        "jobsPerPlatform": per_platform, "crawlSeconds": round(time.monotonic() - started),
+        "partial": time.monotonic() > deadline,
+    }
+    await store.set_value("BOARDS", pack(boards), content_type="application/gzip")
+    await store.set_value("INDEX", pack(jobs), content_type="application/gzip")
+    await store.set_value("INDEX_META", meta)
+    await Actor.set_value("OUTPUT", meta)
+    await Actor.set_status_message(f"Index: {len(jobs)} jobs from {len(live)} boards ({meta['crawlSeconds']} s)")
+    log(json.dumps(meta))

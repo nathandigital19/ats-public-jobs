@@ -164,3 +164,54 @@ def test_new_fetchers_autodetect_and_enrich():
     assert s[0] == "smartrecruiters" and len(s[1]) == 2 and "_detail" not in s[1][0]
     assert s[1][0]["description"].startswith("Company Description") and s[1][1]["description"] is None
     assert e == ("smartrecruiters", []) and x == (None, None)
+
+
+# ---- v1.2: index + search mode ----
+from src import indexer as I
+from src import search as SR
+
+
+def test_index_slug_patterns_and_pack():
+    seen = {}
+    urls = ["https://job-boards.greenhouse.io/discord/jobs/123", "https://boards.greenhouse.io/embed/job_board?for=x",
+            "https://jobs.lever.co/palantir/abc", "https://jobs.ashbyhq.com/Ashby/u1", "https://apply.workable.com/j/ABC",
+            "https://apply.workable.com/huggingface/", "https://bunq.recruitee.com/o/x", "https://www.recruitee.com/",
+            "https://jobs.smartrecruiters.com/BoschGroup/1-x"]
+    for u in urls:
+        for platform, _pat, rx in I.PATTERNS:
+            m = rx.search(u)
+            if m:
+                slug = m.group(1)
+                if slug.lower() not in I.STOP and I.SLUG_OK.match(slug):
+                    seen.setdefault(I.board_key(platform, slug), slug)
+    assert set(seen) == {"greenhouse:discord", "lever:palantir", "ashby:ashby", "workable:huggingface",
+                         "recruitee:bunq", "smartrecruiters:boschgroup"}
+    assert seen["smartrecruiters:boschgroup"] == "BoschGroup"
+    assert I.unpack(I.pack([{"a": "é"}])) == [{"a": "é"}]
+
+
+IDX = [dict(N.from_greenhouse(GH["jobs"][0], "discord"), board="discord"),
+       dict(N.from_greenhouse(GH["jobs"][1], "discord"), board="discord"),
+       dict(N.from_workable(WK["jobs"][0], "huggingface", "Hugging Face"), board="huggingface")]
+
+
+def test_search_select():
+    assert [j["jobId"] for j in SR.select(IDX, ["engineer"], [], False, None, None, 10)] == ["81B46579FE", "2"]
+    assert [j["jobId"] for j in SR.select(IDX, [], ["uk"], False, None, ["greenhouse"], 10)] == ["2"]
+    assert len(SR.select(IDX, ["engineer"], [], False, None, None, 1)) == 1
+
+
+def test_search_descriptions_and_closed():
+    jobs = [dict(j) for j in SR.select(IDX, ["engineer"], [], False, None, None, 10)]
+    gh_only = {"jobs": [GH["jobs"][0]]}  # job 2 has closed since the index refresh
+    def h(request):
+        u = str(request.url)
+        if "greenhouse.io/v1/boards/discord" in u: return httpx.Response(200, json=gh_only)
+        if "widget/accounts/huggingface" in u: return httpx.Response(200, json=WK)
+        return httpx.Response(404, json={})
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(h)) as c:
+            await SR.add_descriptions(c, jobs, lambda m: None)
+    asyncio.run(go())
+    by = {j["jobId"]: j for j in jobs}
+    assert by["81B46579FE"]["description"] == "Democratize good AI" and by["2"].get("closed") is True
