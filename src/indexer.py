@@ -266,7 +266,13 @@ async def run_builder(Actor, inp: dict) -> None:
 
     # Carry over jobs from boards this run didn't reach (time budget), so the index stays complete.
     kept = 0
-    for old in iter_jobs(await store.get_value("INDEX")):
+    prev_uids: set | None = set()
+    old_index = await store.get_value("INDEX")
+    if not old_index:
+        prev_uids = None
+    for old in iter_jobs(old_index):
+        if prev_uids is not None:
+            prev_uids.add((old.get("source"), str(old.get("board", "")).lower(), old.get("jobId")))
         key = board_key(old.get("source", ""), str(old.get("board", "")))
         info = boards.get(key)
         uid = (old.get("source"), str(old.get("board", "")).lower(), old.get("jobId"))
@@ -291,6 +297,16 @@ async def run_builder(Actor, inp: dict) -> None:
     await store.set_value("BOARDS", pack(boards), content_type="application/gzip")
     await store.set_value("INDEX", pack_lines(jobs), content_type="application/gzip")
     await store.set_value("INDEX_META", meta)
+    # Daily hiring snapshot (time series). Failure here must never break the index update.
+    try:
+        from .snapshot import build_snapshot, pack_snapshot
+        snap = build_snapshot((json.loads(line) for line in jobs), prev_uids, set(crawled))
+        await store.set_value(f"SNAP-{snap['date']}", pack_snapshot(snap), content_type="application/gzip")
+        dates = sorted(set((await store.get_value("SNAP_DATES")) or []) | {snap["date"]})
+        await store.set_value("SNAP_DATES", dates)
+        log(f"Snapshot {snap['date']}: {json.dumps(snap['totals'])}")
+    except Exception as e:  # noqa: BLE001
+        log(f"Snapshot skipped: {e!r}")
     await Actor.set_value("OUTPUT", meta)
     await Actor.set_status_message(f"Index: {len(jobs)} jobs from {len(live)} boards ({meta['crawlSeconds']} s)")
     log(json.dumps(meta))

@@ -223,3 +223,27 @@ def test_index_lines_roundtrip_and_stream_search():
     assert [j["jobId"] for j in I.iter_jobs(blob)] == [j["jobId"] for j in IDX]
     assert [j["jobId"] for j in I.iter_jobs(I.pack(IDX))] == [j["jobId"] for j in IDX]  # older array format
     assert [j["jobId"] for j in SR.select(I.iter_jobs(blob), ["engineer"], [], False, None, None, 10)] == ["81B46579FE", "2"]
+
+
+def test_snapshot_counts_new_removed_and_functions():
+    from src.snapshot import build_snapshot, job_function, pack_snapshot
+    import gzip, json
+    assert job_function("Senior Backend Engineer") == "engineering"
+    assert job_function("Account Executive, EMEA") == "sales"
+    assert job_function("Head of People") == "people"
+    assert job_function("Chef") == "other"
+    jobs = [
+        {"source": "greenhouse", "board": "Acme", "company": "Acme", "jobId": "1", "title": "Software Engineer", "remote": True},
+        {"source": "greenhouse", "board": "acme", "company": "Acme", "jobId": "2", "title": "Account Executive"},
+        {"source": "lever", "board": "beta", "company": "Beta", "jobId": "x", "title": "Designer"},
+    ]
+    first = build_snapshot(iter(jobs), None, None, day="2026-12-12")
+    assert first["baseline"] is True and first["totals"]["open"] == 3 and first["totals"]["new"] == 0
+    prev = {("greenhouse", "acme", "1"), ("greenhouse", "acme", "9"), ("lever", "beta", "x"), ("ashby", "gone", "z")}
+    snap = build_snapshot(iter(jobs), prev, {"greenhouse:acme", "lever:beta"}, day="2026-12-13")
+    a = snap["boards"]["greenhouse:acme"]
+    assert a["open"] == 2 and a["new"] == 1 and a["removed"] == 1 and a["remote"] == 1
+    assert a["fn"] == {"engineering": 1, "sales": 1}
+    assert "ashby:gone" not in snap["boards"]  # not crawled this run, so not counted as removed
+    assert snap["totals"] == {"boards": 2, "open": 3, "new": 1, "removed": 1}
+    assert json.loads(gzip.decompress(pack_snapshot(snap)))["date"] == "2026-12-13"
