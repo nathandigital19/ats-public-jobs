@@ -247,3 +247,23 @@ def test_snapshot_counts_new_removed_and_functions():
     assert "ashby:gone" not in snap["boards"]  # not crawled this run, so not counted as removed
     assert snap["totals"] == {"boards": 2, "open": 3, "new": 1, "removed": 1}
     assert json.loads(gzip.decompress(pack_snapshot(snap)))["date"] == "2026-12-13"
+
+
+def test_history_first_last_seen_and_reposts():
+    from src.history import update_history, title_key, pack_history, unpack_history
+    assert title_key("Senior Engineer (London) [Hybrid]") == "senior engineer"
+    h = {}
+    jobs1 = [{"source": "greenhouse", "board": "Acme", "jobId": "1", "title": "Data Engineer", "postedAt": "2026-10-01T00:00:00Z"},
+             {"source": "greenhouse", "board": "acme", "jobId": "2", "title": "Designer", "postedAt": "2026-11-01T00:00:00Z"}]
+    update_history(h, iter(jobs1), {"greenhouse:acme"}, "2026-12-12")
+    assert h["greenhouse|acme|1"][:3] == ["2026-12-12", "2026-12-12", "2026-10-01"]
+    # day 2: job 1 removed; day 3: re-posted with a new id
+    update_history(h, iter(jobs1[1:]), {"greenhouse:acme"}, "2026-12-13")
+    assert h["greenhouse|acme|1"][1] == "2026-12-12"
+    repost = [{"source": "greenhouse", "board": "acme", "jobId": "9", "title": "Data Engineer (Remote)", "postedAt": "2026-12-14T00:00:00Z"}]
+    update_history(h, iter(jobs1[1:] + repost), {"greenhouse:acme"}, "2026-12-14")
+    assert h["greenhouse|acme|9"][4] == "2026-12-12"  # original first-seen carried over
+    # boards not crawled today keep their last_seen
+    update_history(h, iter(jobs1[1:] + repost), set(), "2026-12-15")
+    assert h["greenhouse|acme|2"][1] == "2026-12-14"
+    assert unpack_history(pack_history(h)) == h

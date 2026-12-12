@@ -307,6 +307,17 @@ async def run_builder(Actor, inp: dict) -> None:
         log(f"Snapshot {snap['date']}: {json.dumps(snap['totals'])}")
     except Exception as e:  # noqa: BLE001
         log(f"Snapshot skipped: {e!r}")
+    # Rolling job history (first/last seen, re-post detection). Also must never break the index update.
+    try:
+        from .history import update_history, pack_history, unpack_history
+        hist = unpack_history(await store.get_value("JOB_HISTORY"))
+        today = datetime.now(timezone.utc).date().isoformat()
+        update_history(hist, (json.loads(line) for line in jobs), set(crawled), today)
+        await store.set_value("JOB_HISTORY", pack_history(hist), content_type="application/gzip")
+        log(f"History: {len(hist)} postings tracked")
+        del hist
+    except Exception as e:  # noqa: BLE001
+        log(f"History skipped: {e!r}")
     await Actor.set_value("OUTPUT", meta)
     await Actor.set_status_message(f"Index: {len(jobs)} jobs from {len(live)} boards ({meta['crawlSeconds']} s)")
     log(json.dumps(meta))
