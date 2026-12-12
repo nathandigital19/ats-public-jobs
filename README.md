@@ -6,7 +6,7 @@
 
 Get **every open job at the companies you name**, straight from their official **Greenhouse**, **Lever**, **Ashby**, **Workable**, **Recruitee** or **SmartRecruiters** job boards, in one clean, consistent schema. Mix platforms freely in one run. No login, no cookies, no stale database: each run asks the company's own public job-board API, so you see exactly what the company is advertising right now.
 
-**$1.00 per 1,000 jobs, plus $0.002 per run.** Jobs are charged only when returned, so companies that aren't found cost nothing beyond the run fee. Set **Max jobs** to cap any run.
+**$3.00 per 1,000 jobs, plus $0.002 per run.** Jobs are charged only when returned, so companies that aren't found cost nothing beyond the run fee. Set **Max jobs** to cap any run.
 
 ## What you can do with it
 - **Track hiring at target accounts.** Run it daily on your list of companies and spot new roles, teams and locations.

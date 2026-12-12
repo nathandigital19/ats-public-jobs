@@ -2,7 +2,7 @@
   "actorSpecification": 1,
   "name": "ats-public-jobs",
   "title": "Career Site Jobs API: Greenhouse, Lever, Ashby & more",
-  "description": "Search live open jobs across thousands of company career sites (Greenhouse, Ashby, Workable, SmartRecruiters, Recruitee, Lever), or pull every job from companies you name. Salary, remote flag, locations, apply link and full description. $1 per 1,000 jobs.",
+  "description": "Search live open jobs across thousands of company career sites (Greenhouse, Ashby, Workable, SmartRecruiters, Recruitee, Lever), or pull every job from companies you name. Salary, remote flag, locations, apply link and full description. $3 per 1,000 jobs.",
   "version": "1.2",
   "buildTag": "latest",
   "input": "./input_schema.json",
