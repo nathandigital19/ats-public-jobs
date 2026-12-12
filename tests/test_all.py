@@ -267,3 +267,16 @@ def test_history_first_last_seen_and_reposts():
     update_history(h, iter(jobs1[1:] + repost), set(), "2026-12-15")
     assert h["greenhouse|acme|2"][1] == "2026-12-14"
     assert unpack_history(pack_history(h)) == h
+
+
+def test_min_days_open_filter_and_days_open():
+    from datetime import datetime, timedelta, timezone
+    from src import search as S
+    now = datetime.now(timezone.utc)
+    def job(i, d):
+        return {"source": "greenhouse", "board": "b", "jobId": str(i), "title": "Nurse", "location": "London, UK",
+                "allLocations": [], "postedAt": (now - timedelta(days=d)).isoformat()}
+    idx = [job(1, 5), job(2, 31), job(3, 90), {"source": "lever", "title": "Nurse", "postedAt": None}]
+    hits = S.select(iter(idx), ["nurse"], ["uk"], False, None, None, 10, posted_before=now - timedelta(days=30))
+    assert [h["jobId"] for h in hits] == ["2", "3"]
+    assert S.days_open(hits[0], now) == 31 and S.days_open({"postedAt": None}, now) is None

@@ -55,6 +55,14 @@
       "description": "Keep jobs first published in the last N days (where the board provides a date). Empty = any age.",
       "minimum": 1
     },
+    "minDaysOpen": {
+      "title": "Still open after (days)",
+      "type": "integer",
+      "editor": "number",
+      "minimum": 1,
+      "maximum": 365,
+      "description": "Only roles first published at least this many days ago and still listed on the employer's own careers page, for example 30. Long-open roles are often hard to fill: useful leads for recruitment agencies and staffing firms. Works in search mode (no companies named). Each result includes daysOpen."
+    },
     "includeDescription": {
       "title": "Include description",
       "type": "boolean",

@@ -23,6 +23,21 @@ Leave **Companies** empty and give **title keywords** and/or **locations**: the 
 
 Coverage today is strongest for Greenhouse and Ashby; Lever coverage in search mode is limited to EU-hosted boards for now, so name Lever companies directly. In search mode, leaving **Max jobs** at 0 returns the 1,000 newest matches. The `SUMMARY` record shows when the index was last refreshed and how many companies it covers. Use **Platforms** to limit the search to, for example, Greenhouse and Ashby.
 
+## Find hard-to-fill roles (new): `minDaysOpen`
+
+Set **Still open after (days)** to, say, 30 and leave companies empty. You get only roles that the employer
+first published at least 30 days ago and that are still listed on its own careers page, with a `daysOpen`
+field on each row. Roles that just crossed the threshold come first.
+
+Long-open roles are a classic business-development trigger for recruitment agencies and staffing firms:
+the employer's own search is struggling. Combine with `locations` (e.g. `London`, `United Kingdom`) and
+`titleKeywords` (e.g. `nurse`, `data engineer`) to get a niche lead list. A long-open advert can also be an
+evergreen or forgotten posting, so treat results as leads to check.
+
+```json
+{ "titleKeywords": ["data engineer"], "locations": ["United Kingdom"], "minDaysOpen": 30, "includeDescription": false }
+```
+
 ## Input
 | Field | What it does |
 |---|---|
@@ -31,6 +46,7 @@ Coverage today is strongest for Greenhouse and Ashby; Lever coverage in search m
 | `locations` | Keep jobs whose location contains any of these, e.g. `London`, `United Kingdom`, `Remote`. |
 | `remoteOnly` | Keep only jobs the board marks as remote. |
 | `postedWithinDays` | Keep jobs first published in the last N days (where the board provides a date). |
+| `minDaysOpen` | Keep only jobs first published at least N days ago and still listed (search mode). Adds `daysOpen`. |
 | `includeDescription` | Add the plain-text description (default on). |
 | `maxJobs` | Stop after N jobs to cap cost. |
 

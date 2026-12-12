@@ -25,13 +25,29 @@ async def load_index(client: httpx.AsyncClient, store_id: str):
     return meta, iter_jobs(r.content)  # lazy: jobs are decoded and filtered one at a time
 
 
-def select(index, keywords, locations, remote_only, posted_after, platforms, cap: int) -> list[dict]:
+def select(index, keywords, locations, remote_only, posted_after, platforms, cap: int,
+           posted_before=None) -> list[dict]:
+    """posted_before set (minDaysOpen): keep only roles first published before that time and still listed,
+    sorted so roles that most recently crossed the threshold come first (the freshest 'stuck' leads)."""
     plats = {p.lower() for p in platforms or []}
     hits = [j for j in index
             if (not plats or j.get("source") in plats)
-            and matches(j, keywords, locations, remote_only, posted_after)]
+            and matches(j, keywords, locations, remote_only, posted_after)
+            and (posted_before is None or (j.get("postedAt") and _dt(j["postedAt"]) <= posted_before))]
     hits.sort(key=lambda j: j.get("postedAt") or "", reverse=True)  # newest first
     return hits[:cap] if cap else hits
+
+
+def _dt(s):
+    from datetime import datetime
+    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def days_open(rec, now) -> int | None:
+    try:
+        return max(0, (now - _dt(rec["postedAt"])).days) if rec.get("postedAt") else None
+    except Exception:  # noqa: BLE001
+        return None
 
 
 async def add_descriptions(client: httpx.AsyncClient, jobs: list[dict], log) -> None:
