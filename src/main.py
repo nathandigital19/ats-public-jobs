@@ -13,6 +13,11 @@ from .normalize import matches
 from . import search as S
 
 EVENT = "job"
+# Temporarily paused (owner decision, 14 Dec 2026) while commercial-use permissions for job-board data are confirmed.
+# Set ATS_PAUSED=0 in the Actor's environment (or change the default here) to resume.
+PAUSED = os.environ.get("ATS_PAUSED", "1") == "1"
+PAUSE_MESSAGE = ("This Actor is temporarily paused and returns no data. No job results are charged. "
+                 "Contact the developer via the Issues tab for updates.")
 
 
 async def main() -> None:
@@ -21,6 +26,9 @@ async def main() -> None:
         if os.environ.get("ATS_MODE") == "builder":  # private index-builder Actor only
             from .indexer import run_builder
             await run_builder(Actor, inp)
+            return
+        if PAUSED:
+            await Actor.fail(status_message=PAUSE_MESSAGE)
             return
         companies = [c for c in (inp.get("companies") or []) if isinstance(c, str) and c.strip()]
         keywords = [k for k in inp.get("titleKeywords") or [] if k]

@@ -1,5 +1,7 @@
 # Career Site Jobs API: Greenhouse, Lever, Ashby, Workable, Recruitee & SmartRecruiters (live)
 
+> **Temporarily paused (December 2026).** This Actor currently returns no data while we confirm the permissions that apply to job-board content. Runs end immediately and no job results are charged.
+
 *Independent tool. Not affiliated with or endorsed by Greenhouse, Lever, Ashby, Workable, Recruitee or SmartRecruiters; their names identify the compatible public job boards only.*
 
 **Run it on Apify Store:** https://apify.com/nathandigital19/ats-public-jobs · **Use it from an AI agent (MCP):** `https://mcp.apify.com?tools=nathandigital19/ats-public-jobs`
